@@ -1,0 +1,11 @@
+[
+  { "name": "calm", "reading": {}, "severity": "Normal" },
+  { "name": "wet, but nothing moves", "reading": { "soil_moisture": 90 }, "severity": "Normal" },
+  { "name": "tremors: 1 point", "reading": { "imu_vibration_x": -0.8 }, "severity": "Warning" },
+  { "name": "movement on dry soil: 2 points", "reading": { "radar_displacement": 2 }, "severity": "Warning" },
+  { "name": "movement in the other direction", "reading": { "radar_displacement": -2 }, "severity": "Warning" },
+  { "name": "tremors on wet soil: 1 x 1.5", "reading": { "imu_vibration_y": 0.8, "soil_moisture": 90 }, "severity": "Warning" },
+  { "name": "movement on wet soil: 2 x 1.5", "reading": { "radar_displacement": 2, "soil_moisture": 90 }, "severity": "Danger" },
+  { "name": "movement and tremors: 2 + 1", "reading": { "radar_displacement": 2, "imu_vibration_x": 0.8 }, "severity": "Danger" },
+  { "name": "exactly on every limit", "reading": { "radar_displacement": 0.5, "imu_vibration_x": 0.5, "soil_moisture": 60 }, "severity": "Normal" }
+]

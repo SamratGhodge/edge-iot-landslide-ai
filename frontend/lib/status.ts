@@ -1,4 +1,4 @@
-import type { Severity } from "./api";
+import type { Severity } from "./types";
 
 /** "No data" is shown when readings stop, so a silent sensor never looks safe. */
 export type Status = Severity | "No data";

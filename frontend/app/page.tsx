@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { CircleCheck, CircleHelp, OctagonAlert, TriangleAlert, Zap } from "lucide-react";
 import ReadingsChart, { METRICS } from "@/components/ReadingsChart";
-import { type DashboardState, listen, simulateDanger } from "@/lib/api";
+import { IS_DEMO, listen, simulateDanger } from "@/lib/api";
 import { STATUS_STYLE, type Status } from "@/lib/status";
+import type { DashboardState } from "@/lib/types";
 
 const LiveMap = dynamic(() => import("@/components/Map"), { ssr: false });
 
@@ -72,6 +73,14 @@ export default function Dashboard() {
         <div>
           <h1 className="text-2xl font-bold text-blue-400 sm:text-3xl">Agentic AI Landslide Command Center</h1>
           <p className="mt-1 text-slate-400">Simulated slope sensor, judged by three rule-based agents</p>
+          {IS_DEMO && (
+            <p className="mt-1 text-sm text-slate-400">
+              This demo runs in your browser and starts again when you reload.{" "}
+              <a className="text-blue-400 underline" href="https://github.com/SamratGhodge/edge-iot-landslide-ai">
+                See the full version with the Python API
+              </a>
+            </p>
+          )}
         </div>
         <div>
           <button
@@ -116,7 +125,7 @@ export default function Dashboard() {
           <dl className="space-y-3 text-sm">
             {[
               ["Node", latest?.node_id ?? "–"],
-              ["API", connected ? "Connected" : "Not connected"],
+              ["Source", IS_DEMO ? "Browser demo" : connected ? "API connected" : "API not connected"],
               ["Last reading", age === null ? "–" : `${age} s ago`],
               ["Readings stored", state?.reading_count.toLocaleString() ?? "–"],
             ].map(([label, value]) => (

@@ -1,33 +1,16 @@
+import type { DashboardState } from "./types.ts";
+import { listenToDemo, simulateDangerInDemo } from "./demo.ts";
+
 // Where the Python API (ai_core/main.py) runs
 const API_HOST = "localhost:8000";
 
-export type Severity = "Normal" | "Warning" | "Danger";
-
-export type Reading = {
-  id: number;
-  timestamp: string;
-  node_id: string;
-  radar_displacement: number;
-  imu_vibration_x: number;
-  imu_vibration_y: number;
-  imu_vibration_z: number;
-  soil_moisture: number;
-};
-
-export type Alert = { id: number; timestamp: string; node_id: string; severity: Severity; message: string };
-export type AgentLog = { id: number; timestamp: string; node_id: string; severity: Severity; reasoning: string };
-
-/** What the API sends after every reading. Each list is newest first. */
-export type DashboardState = {
-  status: Severity;
-  reading_count: number;
-  telemetry: Reading[];
-  alerts: Alert[];
-  ai_logs: AgentLog[];
-};
+/** True on the public website, which has no API: the simulator and agents then run in the browser. */
+export const IS_DEMO = process.env.NEXT_PUBLIC_DEMO === "true";
 
 /** Listens for live updates and reconnects by itself. Returns a function that stops listening. */
 export function listen(onState: (state: DashboardState) => void, onConnected: (connected: boolean) => void) {
+  if (IS_DEMO) return listenToDemo(onState, onConnected);
+
   let socket: WebSocket;
   let retry: ReturnType<typeof setTimeout>;
   let stopped = false;
@@ -52,6 +35,8 @@ export function listen(onState: (state: DashboardState) => void, onConnected: (c
 }
 
 export async function simulateDanger() {
+  if (IS_DEMO) return simulateDangerInDemo();
+
   const response = await fetch(`http://${API_HOST}/trigger-anomaly`, { method: "POST" });
   if (!response.ok) throw new Error(`The API answered with ${response.status}`);
 }
