@@ -1,29 +1,30 @@
 "use client";
-import { MapContainer, TileLayer, Marker, Popup, Circle } from "react-leaflet";
+
+import { Circle, CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import L from "leaflet";
+import { STATUS_STYLE, type Status } from "@/lib/status";
 
-// Fix for default Leaflet icons in Next.js
-const customIcon = new L.Icon({
-  iconUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png",
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-});
+const NODE_POSITION: [number, number] = [18.5204, 73.8567];
 
-export default function Map({ alertStatus }: { alertStatus: string }) {
-  const position: [number, number] = [18.5204, 73.8567]; // Coordinates for Node Alpha
-  const isDanger = alertStatus === "Danger";
+export default function Map({ status }: { status: Status }) {
+  const { color } = STATUS_STYLE[status];
 
   return (
-    <MapContainer center={position} zoom={13} style={{ height: "100%", width: "100%", borderRadius: "0.5rem" }}>
-      <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
-      <Marker position={position} icon={customIcon}>
-        <Popup>Node Alpha_01 <br/> Status: {alertStatus}</Popup>
-      </Marker>
-      {/* Red pulsing circle if in Danger */}
-      {isDanger && (
-        <Circle center={position} pathOptions={{ color: 'red', fillColor: '#f03', fillOpacity: 0.5 }} radius={500} />
+    <MapContainer center={NODE_POSITION} zoom={13} scrollWheelZoom={false} className="h-full w-full rounded-lg" style={{ background: "#1e293b" }}>
+      <TileLayer
+        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+      />
+      {status === "Danger" && (
+        <Circle center={NODE_POSITION} radius={500} pathOptions={{ color, fillColor: color, fillOpacity: 0.3 }} />
       )}
+      <CircleMarker center={NODE_POSITION} radius={9} pathOptions={{ color: "#ffffff", weight: 2, fillColor: color, fillOpacity: 1 }}>
+        <Popup>
+          Node Alpha 01
+          <br />
+          Status: {status}
+        </Popup>
+      </CircleMarker>
     </MapContainer>
   );
 }
