@@ -1,121 +1,81 @@
-import os
+"""The API: receives sensor readings, judges them, stores them and keeps dashboards up to date."""
 import random
-from fastapi import FastAPI, BackgroundTasks
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from dotenv import load_dotenv
-from supabase import create_client, Client
 
-# 1. Setup and Configurations
-load_dotenv()
-supabase: Client = create_client(os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_KEY"))
-app = FastAPI(title="Agentic AI Landslide Command Center")
+from ai_core import database
+from ai_core.agents import SensorData, judge
 
-# Allow Next.js frontend to communicate with this API
+# How long an alert keeps the status raised after the last bad reading
+STATUS_HOLD_SECONDS = 20
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    database.create_tables()
+    yield
+
+
+app = FastAPI(title="Agentic AI Landslide Command Center", lifespan=lifespan)
+
+# Only a dashboard on this computer may call the API from a browser
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# 2. Data Models
-class SensorData(BaseModel):
-    node_id: str
-    radar_displacement: float
-    imu_vibration_x: float
-    imu_vibration_y: float
-    imu_vibration_z: float
-    soil_moisture: float
+dashboards: set[WebSocket] = set()
 
-# 3. The AI Agents
-def sentinel_agent(data: SensorData) -> dict:
-    reasoning = "Sentinel Analysis: "
-    anomaly_score = 0
-    if data.radar_displacement > 0.5:
-        anomaly_score += 2
-        reasoning += f"High radar displacement ({data.radar_displacement}mm). "
-    else:
-        reasoning += "Radar normal. "
-    if abs(data.imu_vibration_x) > 0.5 or abs(data.imu_vibration_y) > 0.5:
-        anomaly_score += 1
-        reasoning += "Tremors detected. "
-    return {"score": anomaly_score, "reasoning": reasoning}
 
-def analyst_agent(data: SensorData, sentinel_finding: dict) -> dict:
-    reasoning = sentinel_finding["reasoning"] + "\nAnalyst Context: "
-    risk_multiplier = 1.0
-    if data.soil_moisture > 60.0:
-        risk_multiplier = 1.5
-        reasoning += f"Soil is highly saturated ({data.soil_moisture}%). Risk elevated. "
-    else:
-        reasoning += "Soil moisture is stable. "
-    final_score = sentinel_finding["score"] * risk_multiplier
-    return {"final_score": final_score, "reasoning": reasoning}
+async def process_reading(data: SensorData) -> str:
+    severity, reasoning = judge(data)
+    database.save_reading(data.model_dump(), severity, reasoning)
+    state = database.dashboard_state(STATUS_HOLD_SECONDS)
+    for socket in list(dashboards):
+        try:
+            await socket.send_json(state)
+        except (WebSocketDisconnect, RuntimeError):
+            dashboards.discard(socket)  # That browser tab was closed
+    return severity
 
-def commander_agent(data: SensorData, analyst_finding: dict):
-    score = analyst_finding["final_score"]
-    reasoning = analyst_finding["reasoning"] + "\nCommander Decision: "
-    severity = "Normal"
-    if score >= 3.0:
-        severity = "Danger"
-        reasoning += "CRITICAL EVENT CONFIRMED. Triggering Immediate Alert."
-    elif score >= 1.0:
-        severity = "Warning"
-        reasoning += "Moderate anomaly detected. Monitoring closely."
-    else:
-        reasoning += "Conditions stable. No action required."
 
-    supabase.table("ai_logs").insert({"node_id": data.node_id, "agent_type": "Multi-Agent Workflow", "reasoning": reasoning}).execute()
-    
-    if severity != "Normal":
-        supabase.table("alerts").insert({"node_id": data.node_id, "severity": severity, "message": reasoning}).execute()
-    print(f"[{severity}] Node {data.node_id} processed.")
-
-# 4. API Endpoints
 @app.post("/ingest-telemetry")
-async def ingest_telemetry(data: SensorData, background_tasks: BackgroundTasks):
-    # Save raw data to Supabase first for the charts
-    try:
-        supabase.table("telemetry_data").insert(data.dict()).execute()
-    except Exception as e:
-        print(f"Database error: {e}")
+async def ingest_telemetry(data: SensorData):
+    return {"status": "success", "severity": await process_reading(data)}
 
-    # Run Agents in background
-    def run_agents():
-        s_res = sentinel_agent(data)
-        a_res = analyst_agent(data, s_res)
-        commander_agent(data, a_res)
-    background_tasks.add_task(run_agents)
-    return {"status": "success"}
 
 @app.post("/trigger-anomaly")
-async def trigger_anomaly(background_tasks: BackgroundTasks):
-    """Manual override from the dashboard to simulate an immediate landslide event."""
-    danger_dict = {
-        "node_id": "node_alpha_01",
-        "radar_displacement": round(random.uniform(1.5, 4.0), 4),
-        "imu_vibration_x": round(random.uniform(-2.0, 2.0), 4),
-        "imu_vibration_y": round(random.uniform(-2.0, 2.0), 4),
-        "imu_vibration_z": round(random.uniform(7.0, 12.0), 4),
-        "soil_moisture": round(random.uniform(85.0, 98.0), 2)
-    }
-    
-    danger_data = SensorData(**danger_dict)
+async def trigger_anomaly():
+    """The dashboard's "Simulate danger" button: sends one dangerous reading."""
+    data = SensorData(
+        node_id="node_alpha_01",
+        radar_displacement=round(random.uniform(1.5, 4.0), 4),
+        imu_vibration_x=round(random.uniform(0.8, 2.0), 4),
+        imu_vibration_y=round(random.uniform(-2.0, 2.0), 4),
+        imu_vibration_z=round(random.uniform(7.0, 12.0), 4),
+        soil_moisture=round(random.uniform(85.0, 98.0), 2),
+    )
+    return {"status": "success", "severity": await process_reading(data)}
 
-    def run_agents():
-        s_res = sentinel_agent(danger_data)
-        a_res = analyst_agent(danger_data, s_res)
-        commander_agent(danger_data, a_res)
-    
+
+@app.websocket("/live")
+async def live(socket: WebSocket):
+    """Sends the current state when a dashboard connects, then again after every reading."""
+    await socket.accept()
+    dashboards.add(socket)
     try:
-        supabase.table("telemetry_data").insert(danger_dict).execute()
-    except Exception as e:
-        print(f"Database error during manual trigger: {e}")
-        
-    background_tasks.add_task(run_agents)
-    return {"status": "success", "message": "Manual Anomaly Triggered"}
+        await socket.send_json(database.dashboard_state(STATUS_HOLD_SECONDS))
+        while True:
+            await socket.receive_text()  # Dashboards send nothing; this waits for the tab to close
+    except WebSocketDisconnect:
+        pass
+    finally:
+        dashboards.discard(socket)
+
 
 @app.get("/")
 def health_check():
