@@ -1,5 +1,7 @@
 # Landslide Early Warning Prototype
 
+**[Try the online demo](https://samratghodge.github.io/edge-iot-landslide-ai/)**
+
 A prototype that takes sensor readings from a slope, judges how risky they are and shows the result on a live dashboard.
 
 The sensor data is **simulated**, so you can run the whole system without any hardware. The three agents are rule-based: they use fixed limits, not a trained model.
@@ -19,6 +21,10 @@ bash start.sh
 The first run installs the packages. Then open http://localhost:3000. Press Ctrl+C in the terminal to stop everything.
 
 `start.sh` works on macOS and Linux. On Windows, run it inside WSL.
+
+## The online demo
+
+The demo is the same dashboard with the simulator and agents running in your browser, so it needs no server. It uses the same rules as the Python version, and both are tested with the same cases (`tests/agent_cases.json`). It doesn't use the API or the database.
 
 ## What you will see
 
@@ -52,6 +58,7 @@ After the first run:
 ```bash
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m pytest
+npm --prefix frontend test
 ```
 
 GitHub runs the tests and builds the dashboard on every change.
