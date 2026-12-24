@@ -8,7 +8,7 @@ The sensor data is **simulated**, so you can run the whole system without any ha
 
 ## Run it
 
-You need Python 3.10 or newer and Node.js 20.9 or newer. There are no accounts, keys or settings files.
+There are no accounts, keys or settings files. The project needs Python 3.10+ and Node.js 20.9+. If yours are older, `start.sh` downloads private copies into the project folder and leaves your own versions alone.
 
 ```bash
 git clone https://github.com/SamratGhodge/edge-iot-landslide-ai.git
