@@ -9,7 +9,6 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.98.0",
     "chart.js": "^4.5.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.576.0",
