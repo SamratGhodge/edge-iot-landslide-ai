@@ -3,3 +3,8 @@
 :root {
   color-scheme: dark;
 }
+
+/* OpenStreetMap tiles are light; this makes them match the dark dashboard */
+.dark-map {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}

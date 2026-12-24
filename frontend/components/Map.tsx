@@ -12,8 +12,10 @@ export default function Map({ status }: { status: Status }) {
   return (
     <MapContainer center={NODE_POSITION} zoom={13} scrollWheelZoom={false} className="h-full w-full rounded-lg" style={{ background: "#1e293b" }}>
       <TileLayer
-        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        maxZoom={19}
+        className="dark-map"
       />
       {status === "Danger" && (
         <Circle center={NODE_POSITION} radius={500} pathOptions={{ color, fillColor: color, fillOpacity: 0.3 }} />
